@@ -73,7 +73,21 @@ function resize() {
 addEventListener("resize", resize); addEventListener("orientationchange", resize); resize();
 
 // ---------- assets ----------
-const IMG = {}, AUD = {};
+const IMG = {}, AUD = {}, VID = {};
+// living plates (bible §4.7 motion law): looping ambient videos over poster stills
+function loadPlate(name, src) {
+  const v = document.createElement("video");
+  v.muted = true; v.loop = true; v.playsInline = true;
+  v.setAttribute("playsinline", ""); v.preload = "auto";
+  v.src = src;
+  VID[name] = v;
+}
+let platesStarted = false;
+function startPlates() {
+  if (platesStarted) return;
+  platesStarted = true;
+  for (const v of Object.values(VID)) v.play().catch(() => {});
+}
 function loadImage(name, src) {
   return new Promise((res, rej) => {
     const i = new Image();
@@ -248,7 +262,7 @@ function update(dt, cmds) {
 
   switch (state.mode) {
     case "title":
-      if (anyInputThisFrame) { startMusic(); }
+      if (anyInputThisFrame) { startMusic(); startPlates(); }
       if (pressed.size > 0) { setMode("play"); initParticles(); }
       break;
     case "play": {
@@ -313,12 +327,16 @@ function update(dt, cmds) {
 }
 
 // ---------- render ----------
-function drawBg() {
+function drawBg(now) {
   const sc = SCENES[state.scene];
-  const img = IMG[sc.bg]; if (!img) return;
   const par = -(state.heroX / VW - 0.5) * PARALLAX_PX;
+  // camera breathing: ≤4 px slow drift (motion law)
+  const bx = Math.sin(now * 0.00021) * 3, by = Math.cos(now * 0.00017) * 2;
   const w = VW * PARALLAX_SCALE, h = VH * PARALLAX_SCALE;
-  ctx.drawImage(img, (VW - w) / 2 + par, (VH - h) / 2, w, h);
+  const x = (VW - w) / 2 + par + bx, y = (VH - h) / 2 + by;
+  const v = VID[sc.bg];
+  if (v && v.readyState >= 2 && !v.paused) ctx.drawImage(v, x, y, w, h);
+  else if (IMG[sc.bg]) ctx.drawImage(IMG[sc.bg], x, y, w, h);
 }
 function drawGround() {
   const t = IMG.tile_street; if (!t) return;
@@ -488,7 +506,7 @@ function drawTransition() {
   ctx.fillRect(0, 0, VW, VH);
 }
 function drawTitle(now) {
-  drawBg(); drawGradeAndVignette();
+  drawBg(now); drawGradeAndVignette();
   ctx.fillStyle = "rgba(20,14,10,0.45)"; ctx.fillRect(0, 0, VW, VH);
   ctx.textAlign = "center";
   ctx.fillStyle = "#E8D9BD";
@@ -532,7 +550,7 @@ function render(now) {
   }
   if (state.mode === "title") { drawTitle(now); drawTransition(); return; }
 
-  drawBg();
+  drawBg(now);
   drawGround();
   drawNpcs(now);
   drawMarkers(now);
@@ -551,8 +569,16 @@ function render(now) {
 // ---------- main loop ----------
 let acc = 0, last = performance.now(), paused = false;
 let frames = 0, fpsAt = last, fps = 0;
-addEventListener("blur", () => { paused = true; if (AUD.music && musicStarted) AUD.music.pause(); });
-addEventListener("focus", () => { paused = false; last = performance.now(); if (AUD.music && musicStarted) AUD.music.play().catch(() => {}); });
+addEventListener("blur", () => {
+  paused = true;
+  if (AUD.music && musicStarted) AUD.music.pause();
+  if (platesStarted) for (const v of Object.values(VID)) v.pause();
+});
+addEventListener("focus", () => {
+  paused = false; last = performance.now();
+  if (AUD.music && musicStarted) AUD.music.play().catch(() => {});
+  if (platesStarted) for (const v of Object.values(VID)) v.play().catch(() => {});
+});
 const dev = new URLSearchParams(location.search).has("dev");
 if (dev) document.getElementById("dev").style.display = "block";
 
@@ -592,6 +618,9 @@ function frame(now) {
   for (const [name, file] of Object.entries(SHEET_FILES)) loads.push(loadSheet(name, file));
   loadAudio("music", "./assets/music_life.m4a", MUSIC_VOL, true);
   loadAudio("brush", "./assets/sfx_brush.mp3", SFX_VOL, false);
+  loadPlate("bg_workshop", "./assets/vid_workshop_loop.mp4");
+  loadPlate("bg_street", "./assets/vid_street_loop.mp4");
+  loadPlate("bg_forum", "./assets/vid_forum_loop.mp4");
   try { await Promise.all(loads); } catch (e) { /* missing asset shows as gap; dev console has the path */ }
   setMode("title");
   initParticles();

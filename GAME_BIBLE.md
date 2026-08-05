@@ -352,3 +352,7 @@ How we use Higgsfield so the output looks authored, not assembled. These are wor
   videos; per-scene motion stack minimum; UI easing mandate). Manifest gains living-plate rows.
 - **v1.1** — Style formula approved by owner. Added §4.7 provenance & purpose laws (one-hand rule: no visible code-drawn shapes; purpose column in manifest) and §11 generation playbook. Manifest gains `purpose` column plus `fx_particle_atlas` and `fx_crack_set` rows.
 - **v1.0** — Founding version: concept locked (*The Last Day of Pompeii*, cinematic narrative adventure), style formula derived, cast/structure/polish bible established.
+
+## Deployment record
+- **Play URL:** https://serene-aspen-432.higgsfield.gg/ · **game_id:** `ed543f9c-354a-4765-99f8-026fba4c5e7c` (pass this id back to deploy_game to update in place — never redeploy without it)
+- Vertical slice v1 (Wave 1): workshop → street → forum; living-plate backgrounds, hero idle/walk sheets, paint tutorial, Celer dialogue with bond choice, Vesuvius reveal, end card.
