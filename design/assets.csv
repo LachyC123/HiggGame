@@ -31,3 +31,6 @@ music_ash,Acts 2-3 track,music,low drones distant sub-rumble sparse bowed string
 sfx_pumice,Act2 signature loop,sfx,small stones pattering on tile roofs,duration=5,STYLE_FORMULA,generate,,2,alive
 sfx_crowd,panic ambience loop,sfx,distant crowd panic murmur,duration=4,STYLE_FORMULA,generate,,3,alive
 sfx_dog,dog bark,sfx,single dog bark,duration=1,STYLE_FORMULA,generate,,2,story
+vid_workshop_loop,workshop living plate,video-loop,ambient loop of workshop still: dust drifts smoke curls light shimmers,16:9,STYLE_FORMULA,generate,,1,alive
+vid_street_loop,street living plate,video-loop,ambient loop of street still: fountain trickles awnings breathe,16:9,STYLE_FORMULA,generate,,1,alive
+vid_forum_loop,forum living plate,video-loop,ambient loop of forum still: light shimmer distant haze drifts,16:9,STYLE_FORMULA,generate,,1,alive

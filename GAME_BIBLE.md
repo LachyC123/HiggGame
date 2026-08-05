@@ -181,6 +181,21 @@ Grading is a config-data overlay (tunable live), not baked into backgrounds — 
 - **Ambient motion deforms generated art.** Mesh-skew on awnings and laundry, sway/bob on NPC sprites — deforming painted pixels is derivation and allowed; drawing new shapes to animate is not.
 - **Sanctioned pure-code layers** — only things that read as *light and typography*, never as objects: color-grade overlays and vignette (palette hexes, low alpha), letterbox bars, text in the chosen fonts, and the dev overlay behind its query flag. That list is closed.
 
+**The motion law (nothing is ever fully still) 🔒 (v1.2).** A static AI image on screen reads as
+cheap no matter how good the painting is. Every shipped scene must pass the **freeze test**: if any
+3-second recording of the screen could be mistaken for a still image, the scene fails review.
+
+- **Backgrounds are living plates, not paintings.** Every scene backdrop ships as a ~4 s seamless
+  looping ambient video generated *from* its approved still (same start and end frame, camera
+  locked): water trickles, cloth breathes, smoke drifts, light shimmers. The still remains as the
+  loading poster, the parallax/derivation source, and the fallback. Living plates are assets —
+  manifest rows, FORMULA embedded via their source still. Budget ≤ 4 MB per plate.
+- **Motion stack per scene (minimum):** living plate + hero spritesheets + two element motions
+  (NPC sway or sheets, ambient deformation) + particle layer + light motion (grade shift, marker
+  pulse) + subtle camera breathing (≤ 4 px drift). More is allowed; less fails the freeze test.
+- **UI never pops.** Everything eases in and out; text types; markers pulse; panels slide. An
+  instant state change with no transition is a defect.
+
 **The purpose rule (no orphan set dressing).** Nothing enters a scene without a declared job, and the manifest enforces it: every `design/assets.csv` row carries a `purpose` value —
 
 | Purpose | Meaning |
@@ -333,5 +348,7 @@ How we use Higgsfield so the output looks authored, not assembled. These are wor
 - This bible is read at the start of every working session on the game. If a decision isn't in the bible, it isn't decided; when made, it gets written here.
 
 ### Changelog
+- **v1.2** — Motion law added to §4.7 (freeze test; backgrounds become looping living-plate
+  videos; per-scene motion stack minimum; UI easing mandate). Manifest gains living-plate rows.
 - **v1.1** — Style formula approved by owner. Added §4.7 provenance & purpose laws (one-hand rule: no visible code-drawn shapes; purpose column in manifest) and §11 generation playbook. Manifest gains `purpose` column plus `fx_particle_atlas` and `fx_crack_set` rows.
 - **v1.0** — Founding version: concept locked (*The Last Day of Pompeii*, cinematic narrative adventure), style formula derived, cast/structure/polish bible established.
