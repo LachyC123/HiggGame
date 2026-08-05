@@ -43,6 +43,8 @@ The things you need on every working session, in one place.
 `{asset}_{action}_f{count}_{cellW}x{cellH}_g{cols}x{rows}_fps{n}_{loop|once}.png`
 e.g. `lucius_walk_f16_192x256_g4x4_fps14_loop.png`
 
+**Provenance, in one line 🔒:** every visible pixel is generated art or *derived* from generated art (cut, tinted, skewed, instanced) — no raw code-drawn shapes on screen, ever; particles and crack transitions come from generated atlases (§4.7).
+
 **Per-generation-wave budgets (pipeline limits — plan waves, don't fight them):**
 - ≤10 static images per wave, all submitted in parallel, `nano_banana_2` @ 1k (sprites/tiles/UI 1:1, backgrounds 16:9)
 - 2–3 animation spritesheets per wave, hero-priority
@@ -157,7 +159,7 @@ One city, four lighting states — the *same* scenes revisited under escalating 
 | Act 3 | Black noon | Charcoal + Ember rim-light from screen edges | Dense ash, ember drift, quake dust curtains |
 | Epilogue | Cold clear dawn, 1863 | Desaturated, Plaster Cream lift | Slow dust in sun shafts |
 
-Grading is a config-data overlay (tunable live), not baked into backgrounds — backgrounds are generated once per scene in their *base* act state, plus one Act-3 variant for the three escape scenes only (asset budget discipline).
+Grading is a config-data overlay (tunable live), not baked into backgrounds — backgrounds are generated once per scene in their *base* act state, plus one Act-3 variant for the three escape scenes only (asset budget discipline). All particles in the table above are instanced from the generated particle atlas (`fx_particle_atlas`, §4.7) — never drawn as shapes in code.
 
 ### 4.5 Scale & coherence rules
 - `relative_scale` in hero-units on every manifest row (Lucius = 1.0; doorway ≈ 2.0; dog ≈ 0.45; fountain ≈ 1.4). Drives in-game sizing; never goes into prompts.
@@ -168,6 +170,28 @@ Grading is a config-data overlay (tunable live), not baked into backgrounds — 
 - Headings/title: Roman square capitals (Trajan-like web-safe stack or licensed webfont); body: high-legibility humanist serif; minimum body size 16 px @ 720p, text-scale option ×1.0–×1.6.
 - UI frames are painted fresco borders (generated `ui` assets); dialogue sits on a plaster panel, speaker names in capitals with an ochre underline.
 - Diegetic where possible: the day-clock is a painted sundial arc; objectives are Lucius's charcoal sketches in a wax tablet (menu).
+
+### 4.7 Provenance & purpose laws 🔒 (v1.1)
+
+**The one-hand rule (provenance).** The finished screen must look like one artist painted everything. Every visible pixel is either (a) generated through the pipeline with the STYLE FORMULA embedded, or (b) *derived* from generated pixels — cut, tinted, skewed, or instanced. Raw code-drawn shapes (rects, circles, lines, gradient blobs) never appear as visible objects. Concretely:
+
+- **Particles are art, not circles.** Ash, embers, dust motes, and pumice come from a generated particle atlas (`fx_particle_atlas`) — small fresco-pigment flecks on a key background, keyed, then instanced and batched. A grey canvas circle falling through a painted scene is the single fastest way to make the whole screen read as programmer-assembled.
+- **Transitions use painted cracks.** Plaster-crack wipes draw from the generated crack set (`fx_crack_set`) with randomized rotation/scale — never procedural line segments.
+- **UI is generated frames + real typography.** No CSS borders, box shadows, gradients-as-decoration, or default-styled buttons anywhere in the product.
+- **Ambient motion deforms generated art.** Mesh-skew on awnings and laundry, sway/bob on NPC sprites — deforming painted pixels is derivation and allowed; drawing new shapes to animate is not.
+- **Sanctioned pure-code layers** — only things that read as *light and typography*, never as objects: color-grade overlays and vignette (palette hexes, low alpha), letterbox bars, text in the chosen fonts, and the dev overlay behind its query flag. That list is closed.
+
+**The purpose rule (no orphan set dressing).** Nothing enters a scene without a declared job, and the manifest enforces it: every `design/assets.csv` row carries a `purpose` value —
+
+| Purpose | Meaning |
+|---|---|
+| `verb` | Serves an interaction — interactable, carryable, paintable subject, verb feedback |
+| `story` | A character, or a Look-able rooted in a real Pompeii artifact |
+| `readability` | Landmark, guidance, silhouette separation, or a signal color doing its job |
+| `alive` | A named ambient source from the world-alive pass (motion or soundscape) |
+| `system` | UI, transitions, particles, grading — the frame around the painting |
+
+An asset that fits none of these is cut *before* generation, not after. In-scene corollary: if a playtester can point at anything on screen and ask "why is that there," the answer must name one of the five jobs. "It filled space" is a defect, not an answer.
 
 ---
 
@@ -214,7 +238,7 @@ Per the 2D animation reference — video-to-spritesheet (`flux_2` key pose → `
 
 **NPC economy (the polish trick):** NPCs are *static* sprites brought to life procedurally — ±1.5° rotation sway, 2 px bob at 0.4–0.7 Hz (randomized phase), occasional flip-free head-tilt frames. Reads as life at a fraction of the budget; spend real sheets on the hero and (wave 4, if budget allows) the dog (`dog_idle` loop, `dog_strain` once).
 
-**Environmental life is procedural and cheap:** awning/laundry sway (sine mesh-skew), smoke columns (particle), birds (3-frame generated micro-sheet acceptable in wave 4), fountain water (particle + shimmer).
+**Environmental life is deformation and instancing, never new shapes (§4.7):** awning/laundry sway (sine mesh-skew of the generated art), smoke columns and fountain spray (atlas particles), birds (3-frame generated micro-sheet acceptable in wave 4).
 
 ---
 
@@ -276,7 +300,7 @@ The difference between a prototype and *Gris* is ~40 small disciplines. This is 
 
 ## 10. ASSET MANIFEST CONVENTIONS
 
-Manifest lives at `design/assets.csv` — **the manifest is law**: the build consumes only declared assets; needing something new means amending the manifest first. Columns: `id, role, type, description, size_ratio, style_ref, source, relative_scale, wave`.
+Manifest lives at `design/assets.csv` — **the manifest is law**: the build consumes only declared assets; needing something new means amending the manifest first. Columns: `id, role, type, description, size_ratio, style_ref, source, relative_scale, wave, purpose` (purpose values per §4.7 — a row without a defensible purpose does not get generated).
 
 Wave discipline (respecting ≤10 static + 2–3 sheets per wave):
 - **Wave 1 (vertical slice: Prologue + one Act 1 street):** hero base, master Celer, street background ×2, forum background, street-stone tile, dialogue UI frame, sundial UI, `lucius_idle`, `lucius_walk`
@@ -288,7 +312,20 @@ Audio waves follow the same slices (life theme + brush + rumble first).
 
 ---
 
-## 11. CHANGE CONTROL
+## 11. GENERATION PLAYBOOK — getting the best out of the pipeline
+
+How we use Higgsfield so the output looks authored, not assembled. These are working rules for every generation session.
+
+1. **One primary model, one formula, one wave at a time.** All statics through `nano_banana_2` with the formula byte-identical; spritesheets through the key-pose → video pipeline. A single generator across asset kinds is itself a cohesion win — never spread kinds across models without a reason written here.
+2. **Identity travels by image, not by description.** The hero's approved base sprite is the visual anchor: it is passed as the media reference into every key-pose generation, so all six animation sheets animate *the same painted figure* rather than six re-imaginings. The video-to-spritesheet pipeline then guarantees frame-to-frame identity by construction — every frame comes from one video of one image, which is why characters don't "boil" the way per-frame image generation does.
+3. **Review waves as a set, not asset-by-asset.** Submit a wave in parallel, lay everything on the contact sheet at relative scale on the street tile, and judge the *set*: same rendering hand, same outline weight, palette roles respected, one perspective. Sampling variance is invisible one asset at a time and obvious side-by-side.
+4. **The in-situ mockup gate.** Before wiring any wave into code, composite the sprites over the actual generated background at 1280×720 and review the screenshot. Scale mismatches, saturation pops, and outline-weight clashes only show up in situ — a problem caught here costs one re-roll; caught after coding it costs a debugging session.
+5. **Keying is where "AI-made" leaks in.** Right key color per asset (§0), enclosed key-region cleanup, and a 2× zoom matte check on 3–4 frames of every sheet. Edge halos, eaten brush-tips, and background flecks stuck to sprites are the #1 tell of AI asset assembly — a clean matte is invisible, a dirty one poisons every scene it touches.
+6. **Re-roll, don't re-prompt.** Style drift is sampling variance: re-roll the same prompt (budget 2), take the best, compensate in code with tint/scale. Edit the description only when the *content* is wrong. Never touch the formula to chase one asset.
+7. **Resolution is chosen at generation, never after.** 1k at generation, LANCZOS downscale to final in-game sizes. No post-hoc upscaling — upscaled art sits visibly sharper/softer than its neighbors and breaks the one-hand rule.
+8. **Derived layers inherit coherence for free.** Parallax far/mid layers and foreground occluders are cut from the scene's own generated background family, so every layer of a scene shares pigment, lighting, and brush character by construction instead of by luck. (Fresco's flat ambient lighting also means sprites don't carry a baked light direction that could clash between scenes — one more reason the style choice works for us.)
+
+## 12. CHANGE CONTROL
 
 - 🔒 items (formula, token, palette roles, cast names, profile, verbs, agency metrics once slice ships, accessibility floor) change only by explicit recorded decision at the top of this file's changelog — never silently in a working session.
 - One meaningful change at a time when tuning; numbers live in config data, fixed before the code they judge.
@@ -296,4 +333,5 @@ Audio waves follow the same slices (life theme + brush + rumble first).
 - This bible is read at the start of every working session on the game. If a decision isn't in the bible, it isn't decided; when made, it gets written here.
 
 ### Changelog
+- **v1.1** — Style formula approved by owner. Added §4.7 provenance & purpose laws (one-hand rule: no visible code-drawn shapes; purpose column in manifest) and §11 generation playbook. Manifest gains `purpose` column plus `fx_particle_atlas` and `fx_crack_set` rows.
 - **v1.0** — Founding version: concept locked (*The Last Day of Pompeii*, cinematic narrative adventure), style formula derived, cast/structure/polish bible established.

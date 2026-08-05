@@ -1,31 +1,33 @@
-id,role,type,description,size_ratio,style_ref,source,relative_scale,wave
-lucius_base,hero base sprite,sprite,the teal-robed apprentice with brush satchel,1:1,STYLE_FORMULA,generate,1.0,1
-npc_celer,master painter sprite,sprite,the grey-bearded sign painter with ladder,1:1,STYLE_FORMULA,generate,1.05,1
-bg_street_vettii,Act1 street scene backdrop,background,sunlit Pompeii street with fountain and awnings,16:9,STYLE_FORMULA,generate,,1
-bg_workshop,Prologue workshop backdrop,background,fresco painter workshop with scaffold and pigment pots,16:9,STYLE_FORMULA,generate,,1
-bg_forum,Act1 forum backdrop with Vesuvius,background,Roman forum colonnade with distant green mountain,16:9,STYLE_FORMULA,generate,,1
-tile_street_stones,ground tile all street scenes,tile,worn basalt street paving stones,1:1,STYLE_FORMULA,generate,,1
-ui_dialogue_frame,dialogue panel,ui,painted fresco border panel on plaster,1:1,STYLE_FORMULA,generate,,1
-ui_sundial,day-clock indicator,ui,painted sundial arc with gold gnomon,1:1,STYLE_FORMULA,generate,,1
-sheet_lucius_idle,hero idle animation,spritesheet,the teal-robed apprentice breathing idle,1:1,STYLE_FORMULA,generate,1.0,1
-sheet_lucius_walk,hero walk animation,spritesheet,the teal-robed apprentice walk cycle,1:1,STYLE_FORMULA,generate,1.0,1
-npc_restituta,barmaid sprite,sprite,the young barmaid at counter in ochre dress,1:1,STYLE_FORMULA,generate,0.95,2
-npc_iucunda,banker widow sprite,sprite,the stern widow clutching bronze strongbox,1:1,STYLE_FORMULA,generate,0.95,2
-npc_priest,Isis priest sprite,sprite,the linen-robed shaven priest with sistrum,1:1,STYLE_FORMULA,generate,1.0,2
-npc_dog,chained watchdog sprite,sprite,the lean chained watchdog straining,1:1,STYLE_FORMULA,generate,0.45,2
-bg_thermopolium,Act2 tavern backdrop,background,street food counter with sunken jars,16:9,STYLE_FORMULA,generate,,2
-bg_isis_temple,Act2 temple backdrop,background,small Egyptian temple courtyard with palm,16:9,STYLE_FORMULA,generate,,2
-sheet_lucius_run,hero run animation,spritesheet,the teal-robed apprentice run cycle,1:1,STYLE_FORMULA,generate,1.0,2
-sheet_lucius_paint,hero painting action,spritesheet,the teal-robed apprentice brush stroke action,1:1,STYLE_FORMULA,generate,1.0,2
-bg_street_ash,Act3 ash street backdrop,background,dark ash-buried street lit by embers,16:9,STYLE_FORMULA,generate,,3
-bg_stabiae_road,Act3 escape road backdrop,background,crowded road out of city gate at night,16:9,STYLE_FORMULA,generate,,3
-bg_excavation,epilogue dig backdrop,background,1863 excavation trench with sun shafts,16:9,STYLE_FORMULA,generate,,3
-sheet_lucius_carry,hero carry walk animation,spritesheet,the teal-robed apprentice carrying bundle walk,1:1,STYLE_FORMULA,generate,1.0,3
-sheet_lucius_brace,hero quake brace action,spritesheet,the teal-robed apprentice bracing crouch,1:1,STYLE_FORMULA,generate,1.0,3
-music_life,Acts P-1 and epilogue track,music,warm lyre and aulos over soft hand percussion unhurried Mediterranean,duration=40,STYLE_FORMULA,generate,,1
-sfx_brush,paint verb sound,sfx,single brush stroke on wet plaster,duration=1,STYLE_FORMULA,generate,,1
-sfx_rumble,quake loop,sfx,deep ground rumble,duration=4,STYLE_FORMULA,generate,,2
-music_ash,Acts 2-3 track,music,low drones distant sub-rumble sparse bowed strings slow pulse,duration=30,STYLE_FORMULA,generate,,2
-sfx_pumice,Act2 signature loop,sfx,small stones pattering on tile roofs,duration=5,STYLE_FORMULA,generate,,2
-sfx_crowd,panic ambience loop,sfx,distant crowd panic murmur,duration=4,STYLE_FORMULA,generate,,3
-sfx_dog,dog bark,sfx,single dog bark,duration=1,STYLE_FORMULA,generate,,2
+id,role,type,description,size_ratio,style_ref,source,relative_scale,wave,purpose
+lucius_base,hero base sprite,sprite,the teal-robed apprentice with brush satchel,1:1,STYLE_FORMULA,generate,1.0,1,story
+npc_celer,master painter sprite,sprite,the grey-bearded sign painter with ladder,1:1,STYLE_FORMULA,generate,1.05,1,story
+bg_street_vettii,Act1 street scene backdrop,background,sunlit Pompeii street with fountain and awnings,16:9,STYLE_FORMULA,generate,,1,story
+bg_workshop,Prologue workshop backdrop,background,fresco painter workshop with scaffold and pigment pots,16:9,STYLE_FORMULA,generate,,1,story
+bg_forum,Act1 forum backdrop with Vesuvius,background,Roman forum colonnade with distant green mountain,16:9,STYLE_FORMULA,generate,,1,readability
+tile_street_stones,ground tile all street scenes,tile,worn basalt street paving stones,1:1,STYLE_FORMULA,generate,,1,readability
+ui_dialogue_frame,dialogue panel,ui,painted fresco border panel on plaster,1:1,STYLE_FORMULA,generate,,1,system
+ui_sundial,day-clock indicator,ui,painted sundial arc with gold gnomon,1:1,STYLE_FORMULA,generate,,1,system
+fx_particle_atlas,all particle sources,sprite,fresco pigment flecks ash embers dust pumice,1:1,STYLE_FORMULA,generate,,1,system
+fx_crack_set,scene transition wipes,sprite,plaster crack fracture line set,1:1,STYLE_FORMULA,generate,,1,system
+sheet_lucius_idle,hero idle animation,spritesheet,the teal-robed apprentice breathing idle,1:1,STYLE_FORMULA,generate,1.0,1,verb
+sheet_lucius_walk,hero walk animation,spritesheet,the teal-robed apprentice walk cycle,1:1,STYLE_FORMULA,generate,1.0,1,verb
+npc_restituta,barmaid sprite,sprite,the young barmaid at counter in ochre dress,1:1,STYLE_FORMULA,generate,0.95,2,story
+npc_iucunda,banker widow sprite,sprite,the stern widow clutching bronze strongbox,1:1,STYLE_FORMULA,generate,0.95,2,story
+npc_priest,Isis priest sprite,sprite,the linen-robed shaven priest with sistrum,1:1,STYLE_FORMULA,generate,1.0,2,story
+npc_dog,chained watchdog sprite,sprite,the lean chained watchdog straining,1:1,STYLE_FORMULA,generate,0.45,2,story
+bg_thermopolium,Act2 tavern backdrop,background,street food counter with sunken jars,16:9,STYLE_FORMULA,generate,,2,story
+bg_isis_temple,Act2 temple backdrop,background,small Egyptian temple courtyard with palm,16:9,STYLE_FORMULA,generate,,2,story
+sheet_lucius_run,hero run animation,spritesheet,the teal-robed apprentice run cycle,1:1,STYLE_FORMULA,generate,1.0,2,verb
+sheet_lucius_paint,hero painting action,spritesheet,the teal-robed apprentice brush stroke action,1:1,STYLE_FORMULA,generate,1.0,2,verb
+bg_street_ash,Act3 ash street backdrop,background,dark ash-buried street lit by embers,16:9,STYLE_FORMULA,generate,,3,story
+bg_stabiae_road,Act3 escape road backdrop,background,crowded road out of city gate at night,16:9,STYLE_FORMULA,generate,,3,story
+bg_excavation,epilogue dig backdrop,background,1863 excavation trench with sun shafts,16:9,STYLE_FORMULA,generate,,3,story
+sheet_lucius_carry,hero carry walk animation,spritesheet,the teal-robed apprentice carrying bundle walk,1:1,STYLE_FORMULA,generate,1.0,3,verb
+sheet_lucius_brace,hero quake brace action,spritesheet,the teal-robed apprentice bracing crouch,1:1,STYLE_FORMULA,generate,1.0,3,verb
+music_life,Acts P-1 and epilogue track,music,warm lyre and aulos over soft hand percussion unhurried Mediterranean,duration=40,STYLE_FORMULA,generate,,1,alive
+sfx_brush,paint verb sound,sfx,single brush stroke on wet plaster,duration=1,STYLE_FORMULA,generate,,1,verb
+sfx_rumble,quake loop,sfx,deep ground rumble,duration=4,STYLE_FORMULA,generate,,2,readability
+music_ash,Acts 2-3 track,music,low drones distant sub-rumble sparse bowed strings slow pulse,duration=30,STYLE_FORMULA,generate,,2,alive
+sfx_pumice,Act2 signature loop,sfx,small stones pattering on tile roofs,duration=5,STYLE_FORMULA,generate,,2,alive
+sfx_crowd,panic ambience loop,sfx,distant crowd panic murmur,duration=4,STYLE_FORMULA,generate,,3,alive
+sfx_dog,dog bark,sfx,single dog bark,duration=1,STYLE_FORMULA,generate,,2,story
