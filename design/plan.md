@@ -21,3 +21,14 @@ beats, fountain foreshadow) → forum (Vesuvius column reveal → end card). ~5 
 ## Verification route (smoke)
 Title → begin → talk to Celer (choose either reply) → paint 3 strokes → exit right → street:
 look at fountain and graffiti → exit right → forum: look at Vesuvius → end card → restart.
+
+## Wave 2 additions (recorded)
+- Scenes: workshop → street → thermopolium → temple → forum (5 living-plate scenes).
+- Cast wired with a shared dialogue table (`DLG`): Celer, Restituta, Iucunda, priest of Isis, the dog.
+  Bond flags are per-character (`state.bond[id]`), replacing the single Celer flag.
+- Run verb added (Shift / gamepad east button) on its own 16-frame sheet.
+- Ending replaced by the OMEN beat: music crossfades to the ash theme, pumice SFX fades in,
+  grade darkens with an ember rim from the screen edges, two quake hits, then the end cards.
+- Title screen reworked: painted title art over the living Vesuvius vista (no canvas-drawn title text).
+- Perf: only the visible living plate decodes (`setPlate`); off-screen plates are paused and
+  non-adjacent plates preload metadata only. Fixes the 34–54 fps dip measured with 6 plates decoding.

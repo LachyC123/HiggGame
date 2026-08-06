@@ -28,8 +28,9 @@ const rng = mulberry32(79);
 
 // ---------- input: commands from key codes, touch zones, gamepad ----------
 const BIND = { KeyA: "left", KeyD: "right", ArrowLeft: "left", ArrowRight: "right",
-               KeyE: "action", Space: "action", Enter: "action", KeyW: "action", ArrowUp: "action" };
-const PAD = { 0: "action", 12: "action", 14: "left", 15: "right" };
+               KeyE: "action", Space: "action", Enter: "action", KeyW: "action", ArrowUp: "action",
+               ShiftLeft: "run", ShiftRight: "run" };
+const PAD = { 0: "action", 1: "run", 12: "action", 14: "left", 15: "right" };
 const held = new Set(); const touch = new Set();
 let anyInputThisFrame = false;
 addEventListener("keydown", e => { const c = BIND[e.code]; if (c) { if (!e.repeat) pressed.add(c); held.add(c); anyInputThisFrame = true; e.preventDefault(); } });
@@ -75,18 +76,28 @@ addEventListener("resize", resize); addEventListener("orientationchange", resize
 // ---------- assets ----------
 const IMG = {}, AUD = {}, VID = {};
 // living plates (bible §4.7 motion law): looping ambient videos over poster stills
-function loadPlate(name, src) {
+function loadPlate(name, src, eager) {
   const v = document.createElement("video");
   v.muted = true; v.loop = true; v.playsInline = true;
-  v.setAttribute("playsinline", ""); v.preload = "auto";
+  v.setAttribute("playsinline", ""); v.preload = eager ? "auto" : "metadata";
   v.src = src;
   VID[name] = v;
 }
-let platesStarted = false;
+let platesStarted = false, activePlate = "bg_title";
+// only the visible plate decodes — hidden plates are paused (perf law: the hidden is not created)
+function setPlate(name) {
+  activePlate = name;
+  if (!platesStarted) return;
+  for (const k in VID) {
+    const v = VID[k];
+    if (k === name) { if (v.paused) v.play().catch(() => {}); }
+    else if (!v.paused) v.pause();
+  }
+}
 function startPlates() {
   if (platesStarted) return;
   platesStarted = true;
-  for (const v of Object.values(VID)) v.play().catch(() => {});
+  setPlate(activePlate);
 }
 function loadImage(name, src) {
   return new Promise((res, rej) => {
@@ -140,27 +151,57 @@ function drawParticle(idx, x, y, size, alpha, rot) {
 
 // ---------- world state ----------
 const state = {
-  mode: "loading",          // loading | title | play | dialogue | paint | look | end
+  mode: "loading",          // loading | title | play | dialogue | paint | look | omen | end
   scene: "workshop",
-  heroX: 300, facing: 1, moving: false, animT: 0,
+  heroX: 300, facing: 1, moving: false, running: false, animT: 0,
   time: 0,                  // day progress 0..1 shown on sundial
   objective: "paint",
-  bondCeler: false,
+  bond: {},                 // per-character bond flags
   painted: 0,               // votive strokes done (of 3)
-  talkedCeler: false,
+  talked: {},               // per-character talked flags
   sawVesuvius: false,
-  dlg: null,                // {lines:[{who,text}], i, choice?, chosen}
+  dlg: null,                // {lines:[{who,text}], i, choiceAt?, options?, replies?, flag?, chosen}
   lookText: null,
   transition: null,         // {to, t, phase}
   titleT: 0, endT: 0, modeT: 0,
   particles: [],
 };
 
+// dialogue definitions per character (bible §5: state variables, not scene trees)
+const DLG = {
+  celer: {
+    who: STR.celerName,
+    first: { lines: [STR.dlgCeler1, STR.dlgCeler2], choiceAt: 1,
+             options: [STR.dlgCelerChoiceA, STR.dlgCelerChoiceB],
+             replies: [STR.dlgCelerReplyA, STR.dlgCelerReplyB] },
+    after: STR.dlgCelerAfter,
+  },
+  restituta: {
+    who: STR.restitutaName,
+    first: { lines: [STR.dlgRest1], choiceAt: 0,
+             options: [STR.dlgRestChoiceA, STR.dlgRestChoiceB],
+             replies: [STR.dlgRestReplyA, STR.dlgRestReplyB] },
+    after: STR.dlgRestAfter,
+  },
+  iucunda: {
+    who: STR.iucundaName,
+    first: { lines: [STR.dlgIucunda1] },
+    after: STR.dlgIucundaAfter,
+  },
+  priest: {
+    who: STR.priestName,
+    first: { lines: [STR.dlgPriest1], choiceAt: 0,
+             options: [STR.dlgPriestChoiceA, STR.dlgPriestChoiceB],
+             replies: [STR.dlgPriestReplyA, STR.dlgPriestReplyB] },
+    after: STR.dlgPriestAfter,
+  },
+};
+
 const SCENES = {
   workshop: {
     bg: "bg_workshop", grade: "rgba(217,164,65,0.10)",
     entities: [
-      { id: "celer", x: 380, kind: "npc", label: STR.interactTalk },
+      { id: "celer", x: 380, kind: "npc", npc: "npc_celer", h: 1.05, label: STR.interactTalk },
       { id: "easel", x: 850, kind: "paint", label: STR.interactPaint },
       { id: "pigments", x: 580, kind: "look", label: STR.interactLook, text: STR.lookPigments },
     ],
@@ -170,18 +211,38 @@ const SCENES = {
   street: {
     bg: "bg_street", grade: "rgba(217,164,65,0.05)",
     entities: [
-      { id: "fountain", x: 430, kind: "look", label: STR.interactLook, text: STR.lookFountain },
+      { id: "fountain", x: 380, kind: "look", label: STR.interactLook, text: STR.lookFountain },
+      { id: "iucunda", x: 640, kind: "npc", npc: "npc_iucunda", h: 0.95, label: STR.interactTalk },
       { id: "graffiti", x: 900, kind: "look", label: STR.interactLook, text: STR.lookGraffiti },
+      { id: "dog", x: 1080, kind: "dog", npc: "npc_dog", h: 0.45, label: STR.interactLook, text: STR.lookDog },
     ],
-    exits: { left: "workshop", right: "forum" },
+    exits: { left: "workshop", right: "thermopolium" },
     dust: 8,
+  },
+  thermopolium: {
+    bg: "bg_thermopolium", grade: "rgba(217,164,65,0.06)",
+    entities: [
+      { id: "restituta", x: 560, kind: "npc", npc: "npc_restituta", h: 0.95, label: STR.interactTalk },
+      { id: "counter", x: 820, kind: "look", label: STR.interactLook, text: STR.lookCounter },
+    ],
+    exits: { left: "street", right: "temple" },
+    dust: 8,
+  },
+  temple: {
+    bg: "bg_isis_temple", grade: "rgba(217,164,65,0.08)",
+    entities: [
+      { id: "priest", x: 500, kind: "npc", npc: "npc_priest", h: 1.0, label: STR.interactTalk },
+      { id: "altar", x: 820, kind: "look", label: STR.interactLook, text: STR.lookAltar },
+    ],
+    exits: { left: "thermopolium", right: "forum" },
+    dust: 10,
   },
   forum: {
     bg: "bg_forum", grade: "rgba(217,164,65,0.07)",
     entities: [
       { id: "vesuvius", x: 640, kind: "look", label: STR.interactLook, text: STR.lookVesuvius },
     ],
-    exits: { left: "street" },
+    exits: { left: "temple" },
     dust: 8,
   },
 };
@@ -224,17 +285,33 @@ function advanceTime(v) { state.time = Math.min(1, state.time + v); }
 
 function interact(e) {
   if (e.kind === "npc") {
-    state.dlg = state.talkedCeler
-      ? { lines: [{ who: STR.celerName, text: STR.dlgCelerAfter }], i: 0 }
-      : { lines: [{ who: STR.celerName, text: STR.dlgCeler1 }, { who: STR.celerName, text: STR.dlgCeler2 }],
-          i: 0, choiceAt: 1, chosen: -1 };
+    const d = DLG[e.id];
+    if (state.talked[e.id]) {
+      state.dlg = { who: d.who, lines: [d.after], i: 0 };
+    } else {
+      const f = d.first;
+      state.dlg = { who: d.who, id: e.id, lines: f.lines.slice(), i: 0,
+                    choiceAt: f.choiceAt, options: f.options, replies: f.replies,
+                    chosen: f.options ? -1 : undefined };
+    }
     setMode("dialogue");
+  } else if (e.kind === "dog") {
+    sfx("dog");
+    state.lookText = e.text; setMode("look");
   } else if (e.kind === "look") {
     state.lookText = e.text; setMode("look");
     if (e.id === "vesuvius" && !state.sawVesuvius) { state.sawVesuvius = true; advanceTime(0.18); }
   } else if (e.kind === "paint") {
     setMode("paint");
   }
+}
+function beginOmen() {
+  setMode("omen");
+  sfx("rumble");
+  if (AUD.pumice) { AUD.pumice.loop = true; AUD.pumice.volume = 0; AUD.pumice.play().catch(() => {}); }
+  if (AUD.ash) { AUD.ash.volume = 0; AUD.ash.play().catch(() => {}); }
+  // pumice falls faster and heavier than dust
+  for (const p of state.particles) { p.vy = 0.06 + rng() * 0.12; p.vx = 0.004; }
 }
 
 function update(dt, cmds) {
@@ -253,6 +330,7 @@ function update(dt, cmds) {
                     (SCENES[state.transition.to].exits.left ? 140 : VW - 140);
       // entering from the right edge of previous scene → appear at left
       state.transition.to = null;
+      setPlate(SCENES[state.scene].bg);
       initParticles();
       advanceTime(0.05);
     }
@@ -263,15 +341,16 @@ function update(dt, cmds) {
   switch (state.mode) {
     case "title":
       if (anyInputThisFrame) { startMusic(); startPlates(); }
-      if (pressed.size > 0) { setMode("play"); initParticles(); }
+      if (pressed.size > 0) { setMode("play"); setPlate(SCENES[state.scene].bg); initParticles(); }
       break;
     case "play": {
       const left = cmds.has("left"), right = cmds.has("right");
       state.moving = left !== right;
+      state.running = state.moving && cmds.has("run") && SHEETS.run;
       if (state.moving) {
         const dir = right ? 1 : -1;
         state.facing = dir;
-        state.heroX += dir * WALK * dt;
+        state.heroX += dir * (state.running ? RUN : WALK) * dt;
         state.animT += dt;
       } else state.animT += dt;
       const sc = SCENES[state.scene];
@@ -292,14 +371,28 @@ function update(dt, cmds) {
         if (d.hover === undefined) d.hover = 0;
         if (pressed.has("action")) {
           d.chosen = d.hover;
-          if (d.chosen === 1) state.bondCeler = true;
-          d.lines.push({ who: STR.celerName, text: d.chosen === 0 ? STR.dlgCelerReplyA : STR.dlgCelerReplyB });
-          d.i++;
+          if (d.chosen === 1) state.bond[d.id] = true;
+          d.lines.push(d.replies[d.chosen]);
+          d.i++; state.modeT = 0;
         }
       } else if (pressed.has("action") && state.modeT > 250) {
         d.i++; state.modeT = 0;
-        if (d.i >= d.lines.length) { state.talkedCeler = true; state.dlg = null; setMode("play"); }
+        if (d.i >= d.lines.length) {
+          if (d.id) state.talked[d.id] = true;
+          state.dlg = null; setMode("play");
+        }
       }
+      break;
+    }
+    case "omen": {
+      // the sky falls: music crossfade, grade darkens, pumice thickens
+      const t = Math.min(1, state.modeT / 8000);
+      if (AUD.music && musicStarted) AUD.music.volume = MUSIC_VOL * (1 - t);
+      if (AUD.ash) AUD.ash.volume = MUSIC_VOL * t;
+      if (AUD.pumice) AUD.pumice.volume = 0.35 * t;
+      if (state.modeT > 2600 && state.modeT - dt <= 2600) sfx("rumble");
+      if (state.modeT > 5600 && state.modeT - dt <= 5600) sfx("rumble");
+      if (state.modeT >= 9000) setMode("end");
       break;
     }
     case "look":
@@ -321,7 +414,7 @@ function update(dt, cmds) {
   // objective progression
   if (state.objective === "street" && state.scene === "forum") state.objective = "look";
   if (state.objective === "look" && state.sawVesuvius && state.mode === "play" && !state.dlg) {
-    state.objective = "done"; setMode("end");
+    state.objective = "done"; beginOmen();
   }
   pressed.clear(); anyInputThisFrame = false;
 }
@@ -340,10 +433,10 @@ function drawBg(now) {
 }
 function drawGround() {
   const t = IMG.tile_street; if (!t) return;
-  const size = 128, y = GROUND_Y + 4;
+  const h = 128, w = Math.round(h * t.width / t.height), y = GROUND_Y + 4;
   ctx.save();
   ctx.globalAlpha = 0.92;
-  for (let x = 0; x < VW; x += size) ctx.drawImage(t, x, y, size, size);
+  for (let x = 0; x < VW; x += w) ctx.drawImage(t, x, y, w, h);
   ctx.restore();
   // soft blend of strip top into background (light layer, sanctioned)
   const g = ctx.createLinearGradient(0, y, 0, y + 26);
@@ -351,20 +444,23 @@ function drawGround() {
   ctx.fillStyle = g; ctx.fillRect(0, y, VW, 26);
 }
 function drawNpcs(now) {
-  if (state.scene !== "workshop") return;
-  const img = IMG.npc_celer; if (!img) return;
-  const h = HERO_H * 1.05;
-  const sway = Math.sin(now * 0.0012) * 0.02;
-  const bob = Math.sin(now * 0.0019) * 2;
-  ctx.save();
-  ctx.translate(380, GROUND_Y + bob);
-  ctx.rotate(sway);
-  const w = h * img.width / img.height;
-  ctx.drawImage(img, -w / 2, -h, w, h);
-  ctx.restore();
+  for (const e of SCENES[state.scene].entities) {
+    if (!e.npc) continue;
+    const img = IMG[e.npc]; if (!img) continue;
+    const h = HERO_H * e.h;
+    const ph = e.x * 0.13; // phase offset per entity so sways don't sync
+    const sway = Math.sin(now * 0.0012 + ph) * 0.018;
+    const bob = Math.sin(now * 0.0019 + ph) * 2;
+    ctx.save();
+    ctx.translate(e.x, GROUND_Y + bob);
+    ctx.rotate(sway);
+    const w = h * img.width / img.height;
+    ctx.drawImage(img, -w / 2, -h, w, h);
+    ctx.restore();
+  }
 }
 function drawHero(now) {
-  const name = state.moving ? "walk" : "idle";
+  const name = state.moving ? (state.running && SHEETS.run ? "run" : "walk") : "idle";
   if (SHEETS[name]) drawSheet(name, state.heroX, GROUND_Y, HERO_H, state.animT, state.facing < 0);
   else if (IMG.lucius) {
     const img = IMG.lucius, w = HERO_H * img.width / img.height;
@@ -410,18 +506,17 @@ function drawDialogue() {
   const d = state.dlg; if (!d) return;
   const w = 940, h = 240, x = (VW - w) / 2, y = VH - h - 34;
   frameUI(x, y, w, h);
-  const L = d.lines[Math.min(d.i, d.lines.length - 1)];
+  const text = d.lines[Math.min(d.i, d.lines.length - 1)];
   ctx.fillStyle = "#2E2622"; ctx.textAlign = "left";
   ctx.font = "700 21px Georgia, serif";
-  ctx.fillText(L.who, x + 90, y + 74);
+  ctx.fillText(d.who, x + 90, y + 74);
   ctx.font = "20px Georgia, serif";
   // typewriter
   const chars = Math.floor(state.modeT / 14);
-  wrapText(L.text.slice(0, chars), x + 90, y + 106, w - 180, 28);
-  if (d.choiceAt === d.i && d.chosen === -1 && chars > L.text.length) {
-    const opts = [STR.dlgCelerChoiceA, STR.dlgCelerChoiceB];
+  wrapText(text.slice(0, chars), x + 90, y + 106, w - 180, 28);
+  if (d.choiceAt === d.i && d.chosen === -1 && chars > text.length) {
     ctx.font = "600 19px Georgia, serif";
-    opts.forEach((o, i) => {
+    d.options.forEach((o, i) => {
       const sel = (d.hover ?? 0) === i;
       ctx.fillStyle = sel ? "#A23E2E" : "#5a4c40";
       ctx.fillText((sel ? "› " : "  ") + o, x + 110, y + 156 + i * 30);
@@ -506,19 +601,38 @@ function drawTransition() {
   ctx.fillRect(0, 0, VW, VH);
 }
 function drawTitle(now) {
-  drawBg(now); drawGradeAndVignette();
-  ctx.fillStyle = "rgba(20,14,10,0.45)"; ctx.fillRect(0, 0, VW, VH);
+  // living vista plate with slow breathing drift
+  const bx = Math.sin(now * 0.00013) * 8, by = Math.cos(now * 0.0001) * 5;
+  const w = VW * 1.08, h = VH * 1.08;
+  const v = VID.bg_title;
+  if (v && v.readyState >= 2 && !v.paused) ctx.drawImage(v, (VW - w) / 2 + bx, (VH - h) / 2 + by, w, h);
+  else if (IMG.bg_title) ctx.drawImage(IMG.bg_title, (VW - w) / 2 + bx, (VH - h) / 2 + by, w, h);
+  // drifting embers/dust from the painted atlas
+  for (const p of state.particles) drawParticle(p.idx, p.x, p.y, p.size, p.a * 0.8, p.rot);
+  // bottom smoke gradient (light layer) so the hint text sits on quiet ground
+  const g = ctx.createLinearGradient(0, VH * 0.62, 0, VH);
+  g.addColorStop(0, "rgba(20,14,10,0)"); g.addColorStop(1, "rgba(20,14,10,0.66)");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+  drawGradeAndVignette();
+  // painted title lettering, floating gently
+  const t = IMG.ui_title;
+  if (t) {
+    const fade = Math.min(1, state.modeT / 1600);
+    const tw = Math.min(860, VW * 0.68), th = tw * t.height / t.width;
+    const ty = VH * 0.30 + Math.sin(now * 0.0006) * 6;
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.drawImage(t, (VW - tw) / 2, ty - th / 2, tw, th);
+    ctx.restore();
+  }
   ctx.textAlign = "center";
-  ctx.fillStyle = "#E8D9BD";
-  ctx.font = "700 64px Georgia, serif";
-  ctx.fillText(STR.title, VW / 2, VH / 2 - 40);
-  ctx.font = "italic 26px Georgia, serif";
-  ctx.fillStyle = "#D9A441";
-  ctx.fillText(STR.subtitle + " · " + STR.vertSliceTag, VW / 2, VH / 2 + 12);
-  const pulse = 0.55 + 0.45 * Math.sin(now * 0.003);
-  ctx.font = "20px Georgia, serif";
+  ctx.font = "italic 22px Georgia, serif";
+  ctx.fillStyle = "rgba(217,164,65,0.9)";
+  ctx.fillText(STR.subtitle + " · " + STR.vertSliceTag, VW / 2, VH * 0.72);
+  const pulse = 0.5 + 0.4 * Math.sin(now * 0.003);
+  ctx.font = "300 17px Georgia, serif";
   ctx.fillStyle = `rgba(232,217,189,${pulse})`;
-  ctx.fillText(STR.pressToBegin, VW / 2, VH / 2 + 84);
+  ctx.fillText(STR.pressToBegin, VW / 2, VH * 0.80);
 }
 function drawEnd() {
   ctx.fillStyle = "rgba(20,14,10,0.78)"; ctx.fillRect(0, 0, VW, VH);
@@ -557,6 +671,15 @@ function render(now) {
   drawHero(now);
   drawParticles();
   drawGradeAndVignette();
+  if (state.mode === "omen" || state.mode === "end") {
+    // the darkening: charcoal wash + ember rim from the screen edges
+    const t = state.mode === "end" ? 1 : Math.min(1, state.modeT / 8000);
+    ctx.fillStyle = `rgba(20,14,10,${0.55 * t})`;
+    ctx.fillRect(0, 0, VW, VH);
+    const g = ctx.createLinearGradient(0, 0, 0, VH * 0.5);
+    g.addColorStop(0, `rgba(242,98,46,${0.20 * t})`); g.addColorStop(1, "rgba(242,98,46,0)");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH * 0.5);
+  }
   drawSundial(now);
   drawObjective();
   if (state.mode === "dialogue") drawDialogue();
@@ -577,7 +700,7 @@ addEventListener("blur", () => {
 addEventListener("focus", () => {
   paused = false; last = performance.now();
   if (AUD.music && musicStarted) AUD.music.play().catch(() => {});
-  if (platesStarted) for (const v of Object.values(VID)) v.play().catch(() => {});
+  if (platesStarted) setPlate(activePlate);
 });
 const dev = new URLSearchParams(location.search).has("dev");
 if (dev) document.getElementById("dev").style.display = "block";
@@ -604,9 +727,17 @@ function frame(now) {
   const loads = [
     loadImage("bg_workshop", "./assets/bg_workshop.png"),
     loadImage("bg_street", "./assets/bg_street.png"),
+    loadImage("bg_thermopolium", "./assets/bg_thermopolium.png"),
+    loadImage("bg_isis_temple", "./assets/bg_isis_temple.png"),
     loadImage("bg_forum", "./assets/bg_forum.png"),
+    loadImage("bg_title", "./assets/bg_title.png"),
+    loadImage("ui_title", "./assets/ui_title.png"),
     loadImage("tile_street", "./assets/tile_street.png"),
     loadImage("npc_celer", "./assets/npc_celer.png"),
+    loadImage("npc_restituta", "./assets/npc_restituta.png"),
+    loadImage("npc_iucunda", "./assets/npc_iucunda.png"),
+    loadImage("npc_priest", "./assets/npc_priest.png"),
+    loadImage("npc_dog", "./assets/npc_dog.png"),
     loadImage("ui_frame", "./assets/ui_frame.png"),
     loadImage("ui_sundial", "./assets/ui_sundial.png"),
     loadImage("fx_crack1", "./assets/fx_crack1.png"),
@@ -617,9 +748,16 @@ function frame(now) {
   const { SHEET_FILES } = await import("./sheets.js");
   for (const [name, file] of Object.entries(SHEET_FILES)) loads.push(loadSheet(name, file));
   loadAudio("music", "./assets/music_life.m4a", MUSIC_VOL, true);
+  loadAudio("ash", "./assets/music_ash.m4a", 0, true);
   loadAudio("brush", "./assets/sfx_brush.mp3", SFX_VOL, false);
-  loadPlate("bg_workshop", "./assets/vid_workshop_loop.mp4");
+  loadAudio("rumble", "./assets/sfx_rumble.mp3", SFX_VOL, false);
+  loadAudio("pumice", "./assets/sfx_pumice.mp3", 0, true);
+  loadAudio("dog", "./assets/sfx_dog.mp3", SFX_VOL, false);
+  loadPlate("bg_title", "./assets/vid_title_loop.mp4", true);
+  loadPlate("bg_workshop", "./assets/vid_workshop_loop.mp4", true);
   loadPlate("bg_street", "./assets/vid_street_loop.mp4");
+  loadPlate("bg_thermopolium", "./assets/vid_thermopolium_loop.mp4");
+  loadPlate("bg_isis_temple", "./assets/vid_temple_loop.mp4");
   loadPlate("bg_forum", "./assets/vid_forum_loop.mp4");
   try { await Promise.all(loads); } catch (e) { /* missing asset shows as gap; dev console has the path */ }
   setMode("title");
