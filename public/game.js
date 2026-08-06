@@ -75,19 +75,40 @@ addEventListener("resize", resize); addEventListener("orientationchange", resize
 
 // ---------- assets ----------
 const IMG = {}, AUD = {}, VID = {};
-// living plates (bible §4.7 motion law): looping ambient videos over poster stills
+// living plates (bible §4.7 motion law): looping ambient videos over poster stills.
+// iOS Safari will not decode a <video> that is outside the document, so the plates
+// live in a hidden host instead of floating detached.
+const plateHost = document.createElement("div");
+plateHost.setAttribute("aria-hidden", "true");
+plateHost.style.cssText =
+  "position:fixed;left:0;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none";
+document.body.appendChild(plateHost);
 function loadPlate(name, src, eager) {
   const v = document.createElement("video");
   v.muted = true; v.loop = true; v.playsInline = true;
-  v.setAttribute("playsinline", ""); v.preload = eager ? "auto" : "metadata";
+  v.setAttribute("playsinline", ""); v.setAttribute("muted", "");
+  v.preload = eager ? "auto" : "metadata";
   v.src = src;
+  plateHost.appendChild(v);
   VID[name] = v;
 }
 let platesStarted = false, activePlate = "bg_title";
+// A cold play() on a 720p plate blocks the main thread for >1s on a phone. Warming
+// pays that cost while the player is looking at something else; every later switch
+// to a warmed plate resumes instead of starting from cold.
+const warmed = new Set();
+function warmPlate(name) {
+  const v = VID[name];
+  if (!v || warmed.has(name)) return;
+  warmed.add(name);
+  v.preload = "auto";
+  v.play().then(() => { if (name !== activePlate) v.pause(); }).catch(() => {});
+}
 // only the visible plate decodes — hidden plates are paused (perf law: the hidden is not created)
 function setPlate(name) {
   activePlate = name;
   if (!platesStarted) return;
+  warmed.add(name);
   for (const k in VID) {
     const v = VID[k];
     if (k === name) { if (v.paused) v.play().catch(() => {}); }
@@ -266,6 +287,12 @@ function startMusic() {
   AUD.music.play().then(() => { musicStarted = true; }).catch(() => {});
 }
 
+// Work that must never run on the frame that answers an input. Starting a cold
+// video or audio decoder costs >1s on a phone; on the tap frame that reads as a
+// dead screen, so it runs after the next paint instead.
+let deferredWork = null;
+function afterNextPaint(fn) { deferredWork = fn; }
+
 // ---------- update ----------
 function setMode(m) { state.mode = m; state.modeT = 0; }
 function nearestEntity() {
@@ -280,6 +307,9 @@ function nearestEntity() {
 function beginTransition(to) {
   if (state.transition) return;
   state.transition = { to, t: 0 };
+  // The crack wipe gives ~1.5 s of cover: warm the destination decoder inside it
+  // rather than on the frame the new scene has to appear.
+  afterNextPaint(() => warmPlate(SCENES[to].bg));
 }
 function advanceTime(v) { state.time = Math.min(1, state.time + v); }
 
@@ -340,8 +370,12 @@ function update(dt, cmds) {
 
   switch (state.mode) {
     case "title":
-      if (anyInputThisFrame) { startMusic(); startPlates(); }
-      if (pressed.size > 0) { setMode("play"); setPlate(SCENES[state.scene].bg); initParticles(); }
+      if (pressed.size > 0) {
+        setMode("play"); setPlate(SCENES[state.scene].bg); initParticles();
+        // Answer the tap on this frame; spin the decoders up after it has painted.
+        // startPlates() is a no-op unless muted autoplay was blocked at boot.
+        afterNextPaint(() => { startMusic(); startPlates(); });
+      }
       break;
     case "play": {
       const left = cmds.has("left"), right = cmds.has("right");
@@ -713,6 +747,7 @@ function frame(now) {
   const cmds = commands();
   while (acc >= STEP) { update(STEP, cmds); acc -= STEP; }
   render(now);
+  if (deferredWork) { const fn = deferredWork; deferredWork = null; fn(); }
   if (dev) {
     frames++;
     if (now - fpsAt >= 500) {
@@ -759,6 +794,13 @@ function frame(now) {
   loadPlate("bg_thermopolium", "./assets/vid_thermopolium_loop.mp4");
   loadPlate("bg_isis_temple", "./assets/vid_temple_loop.mp4");
   loadPlate("bg_forum", "./assets/vid_forum_loop.mp4");
+  // Muted inline video is permitted to autoplay under both mobile policies, so the
+  // title breathes before the player touches anything (motion law §4.7) and the
+  // first scene's decoder is already warm when they do. Only audio waits for the
+  // gesture. If a policy blocks this, the poster still shows and the first input
+  // starts the plates instead.
+  startPlates();
+  setTimeout(() => warmPlate("bg_workshop"), 1200);
   try { await Promise.all(loads); } catch (e) { /* missing asset shows as gap; dev console has the path */ }
   setMode("title");
   initParticles();
