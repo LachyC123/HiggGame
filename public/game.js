@@ -726,21 +726,35 @@ function render(now) {
 // ---------- main loop ----------
 let acc = 0, last = performance.now(), paused = false;
 let frames = 0, fpsAt = last, fps = 0;
-addEventListener("blur", () => {
-  paused = true;
-  if (AUD.music && musicStarted) AUD.music.pause();
-  if (platesStarted) for (const v of Object.values(VID)) v.pause();
-});
-addEventListener("focus", () => {
-  paused = false; last = performance.now();
-  if (AUD.music && musicStarted) AUD.music.play().catch(() => {});
-  if (platesStarted) setPlate(activePlate);
-});
+// Pause only when the page is genuinely hidden. Window blur is the wrong signal:
+// the game is served inside an iframe, so its window routinely does not hold focus
+// while being fully visible and played — and an iframe that never regains focus
+// never fires "focus", so pausing on blur froze the game permanently with no way
+// back in. document.hidden reflects real visibility and behaves correctly in frames.
+function setPaused(v) {
+  if (paused === v) return;
+  paused = v;
+  if (v) {
+    if (AUD.music && musicStarted) AUD.music.pause();
+    if (platesStarted) for (const vid of Object.values(VID)) vid.pause();
+  } else {
+    last = performance.now();
+    if (AUD.music && musicStarted) AUD.music.play().catch(() => {});
+    if (platesStarted) setPlate(activePlate);
+  }
+}
+document.addEventListener("visibilitychange", () => setPaused(document.hidden));
+addEventListener("pagehide", () => setPaused(true));
+addEventListener("pageshow", () => setPaused(false));
 const dev = new URLSearchParams(location.search).has("dev");
 if (dev) document.getElementById("dev").style.display = "block";
 
 function frame(now) {
   requestAnimationFrame(frame);
+  // Self-healing invariant: if we are running at all, the page is not hidden, so a
+  // paused game here is a bug. Recover rather than stay frozen — a stuck loop is
+  // indistinguishable from a dead control to the player.
+  if (paused && !document.hidden) setPaused(false);
   if (paused) return;
   acc += now - last; last = now;
   if (acc > 250) acc = 250;
