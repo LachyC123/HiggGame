@@ -338,7 +338,11 @@ How we use Higgsfield so the output looks authored, not assembled. These are wor
 5. **Keying is where "AI-made" leaks in.** Right key color per asset (§0), enclosed key-region cleanup, and a 2× zoom matte check on 3–4 frames of every sheet. Edge halos, eaten brush-tips, and background flecks stuck to sprites are the #1 tell of AI asset assembly — a clean matte is invisible, a dirty one poisons every scene it touches.
 6. **Re-roll, don't re-prompt.** Style drift is sampling variance: re-roll the same prompt (budget 2), take the best, compensate in code with tint/scale. Edit the description only when the *content* is wrong. Never touch the formula to chase one asset.
 7. **Resolution is chosen at generation, never after.** 1k at generation, LANCZOS downscale to final in-game sizes. No post-hoc upscaling — upscaled art sits visibly sharper/softer than its neighbors and breaks the one-hand rule.
-8. **Derived layers inherit coherence for free.** Parallax far/mid layers and foreground occluders are cut from the scene's own generated background family, so every layer of a scene shares pigment, lighting, and brush character by construction instead of by luck. (Fresco's flat ambient lighting also means sprites don't carry a baked light direction that could clash between scenes — one more reason the style choice works for us.)
+8. **Matte strategy is chosen against the formula, not against a default.** The formula's own words ("on aged plaster") outrank a background instruction: asking for a subject on flat chroma green yields a subject on painted plaster, and the key then removes nothing. Two matte routes, picked per asset:
+   - **Chroma key** for *objects and figures* — the model accepts a coloured void behind a thing it understands as an object. Key colour per §0.
+   - **Luminance matte** for *lettering, glows, embers, ash and smoke* — generate bright subject on a solid pure-black void and derive alpha from luminance. The soft painted edge is preserved instead of being cut off by a fuzz threshold, which is exactly what a hard-edged rectangle looks like when it goes wrong.
+   Verify the matte numerically before accepting it: mean alpha of the outer 5% strips should be near zero on a keyed asset. ~0.5 means the "background" is still painted content and the asset will composite as a pasted card. (Learned the expensive way on `ui_title` — see v1.3.)
+9. **Derived layers inherit coherence for free.** Parallax far/mid layers and foreground occluders are cut from the scene's own generated background family, so every layer of a scene shares pigment, lighting, and brush character by construction instead of by luck. (Fresco's flat ambient lighting also means sprites don't carry a baked light direction that could clash between scenes — one more reason the style choice works for us.)
 
 ## 12. CHANGE CONTROL
 
@@ -348,6 +352,15 @@ How we use Higgsfield so the output looks authored, not assembled. These are wor
 - This bible is read at the start of every working session on the game. If a decision isn't in the bible, it isn't decided; when made, it gets written here.
 
 ### Changelog
+- **v1.3** — Living-plate performance rule: only the visible plate decodes. `setPlate()` pauses every
+  off-screen plate and non-adjacent plates preload metadata only; six plates decoding concurrently
+  cost 20+ fps. Measured after the fix: 60/60/60/54/58/43/48 fps across title → workshop → paint →
+  forum → look → omen → end, versus a 34 fps worst case before. Added §11.8 matte strategy
+  (chroma key for objects, luminance matte for lettering/glow/ash) after `ui_title` v1 shipped as a
+  framed panel pasted over the title vista — the exact "looks AI" failure the one-hand rule exists to
+  prevent. **Model ID note:** the API resolves `nano_banana_2` → `nano_banana_flash`; every asset in
+  Waves 1–2 went through the same mapping, so the single-hand guarantee holds, but the real ID is
+  recorded here so the §11.1 lock is honest.
 - **v1.2** — Motion law added to §4.7 (freeze test; backgrounds become looping living-plate
   videos; per-scene motion stack minimum; UI easing mandate). Manifest gains living-plate rows.
 - **v1.1** — Style formula approved by owner. Added §4.7 provenance & purpose laws (one-hand rule: no visible code-drawn shapes; purpose column in manifest) and §11 generation playbook. Manifest gains `purpose` column plus `fx_particle_atlas` and `fx_crack_set` rows.

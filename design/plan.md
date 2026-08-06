@@ -32,3 +32,21 @@ look at fountain and graffiti → exit right → forum: look at Vesuvius → end
 - Title screen reworked: painted title art over the living Vesuvius vista (no canvas-drawn title text).
 - Perf: only the visible living plate decodes (`setPlate`); off-screen plates are paused and
   non-adjacent plates preload metadata only. Fixes the 34–54 fps dip measured with 6 plates decoding.
+
+## Wave 2b — title art rework (recorded)
+Reviewing the deployed home screen showed `ui_title` v1 was a **framed fresco panel** — cream border,
+red inner rule, a banquet scene behind the words, drop shadow — pasted over the living Vesuvius vista
+at 68% screen width. Two unrelated pictures stacked: the §4.7 "looks AI" failure exactly.
+
+- Root cause: the STYLE FORMULA says "on aged plaster", which outranks a "flat chroma green background"
+  instruction. Two re-rolls came back with ~50% opaque pixels at the outer 5% strips — i.e. the key
+  removed nothing, because the model had painted a plaster ground rather than a void.
+- Fix: **luminance matte** instead of chroma key. Bright letters generated on a solid pure-black void
+  (measured edge luminance 0.002–0.025 — genuinely empty), alpha derived from luminance with a
+  `-level 10%,34%` curve. Fully-opaque fraction 0.318 against mean alpha 0.345: solid letter cores,
+  soft brushed edges preserved. Chroma keying would have cut those edges square.
+- `ui_title` is now 1290×392 lettering only — no frame, no panel, no scene. `drawTitle` is unchanged;
+  the existing 68%-width sizing suits lettering-only art better than it suited a framed card.
+- Thumbnail and favicon regenerated from the new home screen. The previous deploy attempt failed
+  because thumbnail/favicon pointed at the game's own domain — deploy_game cannot resolve
+  self-referential asset URLs. Use cloudfront media URLs.
