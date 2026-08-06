@@ -352,6 +352,14 @@ How we use Higgsfield so the output looks authored, not assembled. These are wor
 - This bible is read at the start of every working session on the game. If a decision isn't in the bible, it isn't decided; when made, it gets written here.
 
 ### Changelog
+- **v1.5** — Lifecycle law added to §8: **visibility is `document.hidden`, never window focus.** The
+  game ships inside an iframe, so its window routinely does not hold focus while visible and being
+  played; pausing the loop on `blur` froze it permanently, discarding every input while the last
+  painted frame stayed on screen — a perfect imitation of a dead control. Pause on `visibilitychange`
+  (+ `pagehide`/`pageshow`), and hold the invariant that a running loop on a non-hidden page is never
+  paused, so the frozen state cannot persist. Testing law: reproduce against **the URL and engine the
+  player actually uses**. Three mobile passes missed this because they all used `?__raw=1&dev=1` on a
+  focused page — the one configuration in which the bug cannot occur.
 - **v1.4** — Mobile responsiveness law added to §4.7: **no frame that answers an input may also start
   a media decoder.** A cold `play()` on a 720p plate cost a 1225 ms frozen frame on the tap that
   begins the game — the input registered, but the screen could not repaint, which reads to a player

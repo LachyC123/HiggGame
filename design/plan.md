@@ -74,6 +74,30 @@ defects made it look otherwise, all in media startup rather than input handling.
 Higgsfield sandbox, so the iOS/Safari path is reasoned-about (DOM attachment is the documented Safari
 requirement) but not empirically confirmed.
 
+## Wave 2e — the actual cause of the frozen title (recorded)
+Wave 2d fixed two real defects but **not** the reported one; the player still could not start the game.
+The decoder-stall work was necessary and is kept, but the freeze had a different cause.
+
+`paused` was driven by `window.blur` / `window.focus`. The game is served **inside an iframe**, so its
+window routinely does not hold focus while fully visible and being played — the parent document holds
+it. An iframe that never regains focus never fires `focus`, so `paused` stayed true forever: `frame()`
+returned early, `update()` never ran, every tap was discarded, and the last painted frame stayed on
+screen. That is why it presented as a good-looking home screen that ignores input. Desktop hid it
+because clicking the page hands focus straight to the frame.
+
+- Pause is now driven by `document.hidden` via `visibilitychange` (plus `pagehide`/`pageshow`), which
+  reflects real visibility and is iframe-correct. Window focus is **not** a visibility signal.
+- `frame()` carries a self-healing invariant: running while `!document.hidden` implies not paused, so
+  it recovers instead of staying frozen. A stuck loop is indistinguishable from a dead control.
+
+Reproduction, against the real player URL on Pixel 5 (screenshot-hash based, no dev overlay needed):
+dispatch `blur` on the game frame → animation stops → tap → **hash byte-identical**. After the fix all
+four checks pass: animating, still animating after blur, tap changes the screen, still running after.
+
+**Lesson for the bible:** verify against the URL and engine the player actually uses. Every earlier
+mobile test used `?__raw=1&dev=1` and a focused page, which is precisely the configuration that hides
+this bug.
+
 ## Build/transfer note
 The GitHub repo is reachable from the sandbox: `raw.githubusercontent.com/LachyC123/HiggGame/<sha>/public/<file>`.
 Push first, then have the sandbox curl the source at that exact sha — checksum-verified against the
