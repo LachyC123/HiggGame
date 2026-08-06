@@ -352,6 +352,15 @@ How we use Higgsfield so the output looks authored, not assembled. These are wor
 - This bible is read at the start of every working session on the game. If a decision isn't in the bible, it isn't decided; when made, it gets written here.
 
 ### Changelog
+- **v1.4** — Mobile responsiveness law added to §4.7: **no frame that answers an input may also start
+  a media decoder.** A cold `play()` on a 720p plate cost a 1225 ms frozen frame on the tap that
+  begins the game — the input registered, but the screen could not repaint, which reads to a player
+  as a dead control. Heavy startup is deferred past the next paint (65 ms after the fix). Corollaries
+  now binding: muted inline plates autoplay at boot so the title screen is never a still (only audio
+  waits for the gesture); plates must be **attached to the document** or Safari refuses to decode
+  them; and the destination plate is warmed inside the transition wipe, never on the frame the new
+  scene appears. Build note: push to GitHub and have the sandbox curl the raw source at that sha —
+  pasting source through tool output corrupts at length.
 - **v1.3** — Living-plate performance rule: only the visible plate decodes. `setPlate()` pauses every
   off-screen plate and non-adjacent plates preload metadata only; six plates decoding concurrently
   cost 20+ fps. Measured after the fix: 60/60/60/54/58/43/48 fps across title → workshop → paint →

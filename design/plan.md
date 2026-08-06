@@ -50,3 +50,31 @@ at 68% screen width. Two unrelated pictures stacked: the §4.7 "looks AI" failur
 - Thumbnail and favicon regenerated from the new home screen. The previous deploy attempt failed
   because thumbnail/favicon pointed at the game's own domain — deploy_game cannot resolve
   self-referential asset URLs. Use cloudfront media URLs.
+
+## Wave 2d — mobile input (recorded)
+Reported as "on mobile, pressing the screen does nothing". The tap was in fact registering; three
+defects made it look otherwise, all in media startup rather than input handling.
+
+- **Cold decoder on the tap frame.** `startMusic()` + `startPlates()` ran inline in the same update
+  tick as the mode switch, so a cold `play()` on a 720p plate blocked the main thread and the canvas
+  could not repaint. Measured under Pixel 5 emulation: a single **1225 ms** frame right after the tap.
+  On real hardware that is longer. Fixed with `afterNextPaint()` — the tap is answered on the frame
+  it arrives and the decoders spin up after that frame has painted. Re-measured: **65 ms**.
+- **The title plate never played.** `startPlates()` and the title→play switch happened in the same
+  tick, so `bg_title` played for zero frames and the home screen was a still — the freeze test failing
+  silently. Muted inline video may autoplay under both mobile policies, so plates now start at boot;
+  only audio waits for a gesture. The input path keeps `startPlates()` as the blocked-autoplay fallback.
+- **iOS never decoded any plate.** Plates were `document.createElement("video")` and never appended.
+  Safari will not decode a `<video>` outside the document, so on iPhone every scene fell back to its
+  poster still. Plates now live in a hidden 1×1 host. Verified 6/6 attached and `readyState >= 2`.
+- `warmPlate()` primes a decoder off the critical path; `beginTransition()` warms the destination
+  inside the crack wipe rather than stalling the frame the new scene appears on.
+
+**Verification gap:** measured on Chromium mobile emulation (Pixel 5). WebKit is not installed in the
+Higgsfield sandbox, so the iOS/Safari path is reasoned-about (DOM attachment is the documented Safari
+requirement) but not empirically confirmed.
+
+## Build/transfer note
+The GitHub repo is reachable from the sandbox: `raw.githubusercontent.com/LachyC123/HiggGame/<sha>/public/<file>`.
+Push first, then have the sandbox curl the source at that exact sha — checksum-verified against the
+local file. This replaces pasting source through tool output, which corrupts at length.
